@@ -1,0 +1,2118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RAI/01 — Responsible Audit Interface</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:     #0b0a08;
+    --ink-2:   #141209;
+    --ink-3:   #1c1a12;
+    --line:    #2a2518;
+    --line-2:  #3a3320;
+    --paper:   #f3ecd9;
+    --paper-2: #e2d9bf;
+    --paper-3: #c4b998;
+    --dim:     #8a8372;
+    --mute:    #5a5240;
+    --dark-mute: #3a3426;
+    --amber:   #ffa728;
+    --amber-2: #ff7a00;
+    --red:     #ff4432;
+    --green:   #6fe38a;
+    --violet:  #c9a0ff;
+    --blue:    #7fb7ff;
+
+    --f-display: "Fraunces", "Instrument Serif", Georgia, serif;
+    --f-serif:   "Instrument Serif", "Fraunces", Georgia, serif;
+    --f-mono:    "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { background: var(--ink); }
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--f-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    font-feature-settings: "ss01", "ss02", "zero" 1, "calt" 1;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* ---------- ambient texture layers ---------- */
+  body::before {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background-image:
+      linear-gradient(to right, rgba(243,236,217,0.022) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(243,236,217,0.022) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  body::after {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.95, 0 0 0 0 0.92, 0 0 0 0 0.85, 0 0 0 0.04 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    opacity: 0.55;
+    mix-blend-mode: screen;
+  }
+
+  /* ---------- selection ---------- */
+  ::selection { background: var(--amber); color: var(--ink); }
+
+  /* ---------- classification strip ---------- */
+  .class-strip {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; gap: 14px;
+    padding: 6px 20px;
+    background: var(--ink);
+    border-bottom: 1px solid var(--line);
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--paper-3);
+  }
+  .class-strip .red-led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 8px var(--red), 0 0 2px var(--red);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .class-strip .spacer { flex: 1; }
+  .class-strip .mark {
+    padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 2px;
+    color: var(--paper-2);
+  }
+  .class-strip .mark.amber { color: var(--amber); border-color: rgba(255,167,40,0.4); }
+  .class-strip .tick { color: var(--dim); }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead {
+    position: relative; z-index: 10;
+    padding: 36px 40px 28px 40px;
+    border-bottom: 1px solid var(--line);
+  }
+  .masthead-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 40px;
+    align-items: end;
+  }
+  .masthead .eyebrow {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 10px;
+    display: flex; gap: 10px; align-items: center;
+  }
+  .masthead h1 {
+    font-family: var(--f-serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(60px, 10vw, 140px);
+    line-height: 0.86;
+    letter-spacing: -0.02em;
+    color: var(--paper);
+    margin: 0;
+  }
+  .masthead h1 .slash {
+    font-style: normal;
+    font-family: var(--f-display);
+    font-weight: 200;
+    color: var(--amber);
+    padding: 0 0.08em;
+  }
+  .masthead h1 .num {
+    font-family: var(--f-display);
+    font-style: normal;
+    font-weight: 200;
+    font-variation-settings: "opsz" 144;
+    color: var(--paper-3);
+  }
+  .masthead .sub {
+    margin-top: 14px;
+    font-family: var(--f-mono);
+    color: var(--dim);
+    max-width: 56ch;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .masthead .sub em {
+    color: var(--paper-2);
+    font-style: normal;
+    border-bottom: 1px dotted var(--line-2);
+  }
+  .meta-stack {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    color: var(--dim);
+    text-align: right;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+  }
+  .meta-stack .k { color: var(--mute); }
+  .meta-stack .v { color: var(--paper-2); }
+  .meta-stack .hilite { color: var(--amber); }
+
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 8px;
+    background: var(--ink-2);
+    border: 1px solid var(--line-2);
+    color: var(--paper-2);
+    font-size: 10px; letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .live-pill .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 1.4s infinite;
+  }
+
+  /* ---------- signal strip (KPI row) ---------- */
+  .signal-strip {
+    position: relative; z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-bottom: 1px solid var(--line);
+    background:
+      linear-gradient(180deg, rgba(20,18,9,0.6), rgba(11,10,8,0));
+  }
+  .signal-cell {
+    padding: 16px 20px;
+    border-right: 1px solid var(--line);
+    position: relative;
+    display: flex; flex-direction: column; justify-content: space-between;
+    min-height: 102px;
+  }
+  .signal-cell:last-child { border-right: none; }
+  .signal-cell .idx {
+    position: absolute; top: 8px; right: 10px;
+    font-family: var(--f-mono);
+    font-size: 9px;
+    color: var(--mute);
+    letter-spacing: 0.16em;
+  }
+  .signal-cell .k {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .signal-cell .v {
+    font-family: var(--f-display);
+    font-weight: 300;
+    font-variation-settings: "opsz" 144;
+    font-size: 38px;
+    line-height: 1;
+    color: var(--paper);
+    letter-spacing: -0.02em;
+    margin-top: 6px;
+    font-feature-settings: "tnum" 1;
+  }
+  .signal-cell .v.small { font-size: 26px; }
+  .signal-cell .unit {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 0.12em;
+    margin-left: 4px;
+    vertical-align: 0.7em;
+  }
+  .signal-cell .delta {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    color: var(--dim);
+    letter-spacing: 0.12em;
+    margin-top: 4px;
+  }
+  .signal-cell .delta.ok { color: var(--green); }
+  .signal-cell .delta.warn { color: var(--amber); }
+  .signal-cell .delta.err { color: var(--red); }
+
+  /* ---------- main grid ---------- */
+  main {
+    position: relative; z-index: 10;
+    display: grid;
+    grid-template-columns: 360px 1fr 380px;
+    gap: 0;
+  }
+  section.panel {
+    border-right: 1px solid var(--line);
+    padding: 0;
+    position: relative;
+  }
+  section.panel:last-child { border-right: none; }
+
+  .panel-header {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 14px 20px 10px 20px;
+    border-bottom: 1px dashed var(--line-2);
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .panel-header .num {
+    color: var(--amber);
+    font-weight: 700;
+  }
+  .panel-header .title {
+    color: var(--paper-2);
+    font-weight: 500;
+  }
+  .panel-header .suffix {
+    flex: 1; text-align: right;
+    color: var(--mute);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  /* ---------- dispatch terminal (left) ---------- */
+  .dispatch {
+    padding: 20px;
+  }
+  .dispatch .label-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .dispatch label {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .dispatch .label-row .hint {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    color: var(--mute);
+    letter-spacing: 0.1em;
+  }
+  .dispatch textarea,
+  .dispatch input,
+  .dispatch select {
+    width: 100%;
+    background: var(--ink);
+    color: var(--paper);
+    border: 1px solid var(--line-2);
+    border-radius: 0;
+    padding: 10px 12px;
+    font-family: var(--f-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .dispatch textarea:focus,
+  .dispatch input:focus,
+  .dispatch select:focus {
+    border-color: var(--amber);
+    background: #0f0d06;
+  }
+  .dispatch textarea {
+    min-height: 140px;
+    resize: vertical;
+  }
+  .dispatch textarea::placeholder,
+  .dispatch input::placeholder { color: var(--mute); font-style: italic; }
+  .dispatch .stack > * + * { margin-top: 14px; }
+  .dispatch .row-2 {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid var(--line-2);
+  }
+  .seg button {
+    all: unset;
+    padding: 10px;
+    text-align: center;
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .seg button + button { border-left: 1px solid var(--line-2); }
+  .seg button:hover { color: var(--paper-2); background: var(--ink-2); }
+  .seg button.active {
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .dispatch-btn {
+    all: unset;
+    display: block;
+    width: 100%;
+    padding: 14px 16px;
+    text-align: center;
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--amber);
+    color: var(--ink);
+    border: 1px solid var(--amber);
+    transition: all 0.15s ease;
+    position: relative;
+  }
+  .dispatch-btn:hover {
+    background: var(--amber-2);
+    border-color: var(--amber-2);
+    color: var(--ink);
+  }
+  .dispatch-btn:disabled {
+    opacity: 0.4; cursor: not-allowed;
+    background: var(--ink-2); color: var(--dim);
+    border-color: var(--line-2);
+  }
+  .dispatch-btn::before {
+    content: "▸";
+    position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+  }
+  .dispatch-btn::after {
+    content: "◂";
+    position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+  }
+
+  .dispatch-btn.ghost {
+    background: transparent; color: var(--dim);
+    border: 1px dashed var(--line-2);
+  }
+  .dispatch-btn.ghost::before,
+  .dispatch-btn.ghost::after { display: none; }
+  .dispatch-btn.ghost:hover {
+    color: var(--red); border-color: var(--red);
+    background: rgba(255,68,50,0.04);
+  }
+
+  .status-line {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.05em;
+    min-height: 18px;
+    padding: 4px 2px;
+    border-top: 1px dashed var(--line-2);
+  }
+  .status-line.ok { color: var(--green); }
+  .status-line.err { color: var(--red); }
+  .status-line .tick { color: var(--amber); }
+
+  /* ---------- dispatch: system card ---------- */
+  .sys-card {
+    margin: 0 20px 20px 20px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    background: rgba(20, 18, 9, 0.35);
+  }
+  .sys-card .rows { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+  .sys-card .k {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .sys-card .v {
+    font-family: var(--f-mono);
+    font-size: 11.5px;
+    color: var(--paper-2);
+    text-align: right;
+  }
+  .sys-card .v.ok { color: var(--green); }
+  .sys-card .v.err { color: var(--red); }
+
+  /* ---------- center stack ---------- */
+  .center-stack > * + * {
+    border-top: 1px solid var(--line);
+  }
+
+  /* ---------- pipeline schematic ---------- */
+  .schematic {
+    padding: 28px 28px 32px 28px;
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 50% 50%, rgba(20,18,9,0.5), transparent 70%);
+  }
+  .schematic svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    font-family: var(--f-mono);
+  }
+  .schematic .node-rect {
+    fill: var(--ink-2);
+    stroke: var(--line-2);
+    stroke-width: 1;
+    transition: all 0.4s ease;
+  }
+  .schematic .node-rect.diamond {
+    fill: var(--ink-2);
+  }
+  .schematic .node-label {
+    fill: var(--paper-2);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    font-weight: 500;
+  }
+  .schematic .node-sub {
+    fill: var(--mute);
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .schematic .node-count {
+    fill: var(--dim);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+  .schematic .edge {
+    stroke: var(--line-2);
+    stroke-width: 1;
+    fill: none;
+    transition: all 0.5s ease;
+  }
+  .schematic .edge.dashed {
+    stroke-dasharray: 2 4;
+    stroke: var(--mute);
+  }
+  .schematic .edge-label {
+    fill: var(--dim);
+    font-size: 8.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* active node highlighting */
+  .schematic .node.active .node-rect {
+    fill: rgba(255,167,40,0.12);
+    stroke: var(--amber);
+    stroke-width: 1.5;
+    filter: drop-shadow(0 0 8px rgba(255,167,40,0.5));
+  }
+  .schematic .node.active .node-label { fill: var(--amber); }
+  .schematic .node.active.reject .node-rect {
+    fill: rgba(255,68,50,0.12);
+    stroke: var(--red);
+    filter: drop-shadow(0 0 8px rgba(255,68,50,0.5));
+  }
+  .schematic .node.active.reject .node-label { fill: var(--red); }
+  .schematic .node.active.pass .node-rect {
+    fill: rgba(111,227,138,0.1);
+    stroke: var(--green);
+    filter: drop-shadow(0 0 8px rgba(111,227,138,0.4));
+  }
+  .schematic .node.active.pass .node-label { fill: var(--green); }
+
+  .schematic .edge.active {
+    stroke: var(--amber);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    animation: dash-flow 1.2s linear infinite;
+  }
+  .schematic .edge.active.reject { stroke: var(--red); }
+  .schematic .edge.active.pass { stroke: var(--green); }
+  @keyframes dash-flow {
+    to { stroke-dashoffset: -14; }
+  }
+
+  .schematic .legend {
+    position: absolute;
+    bottom: 18px; right: 20px;
+    display: flex; gap: 14px;
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  .schematic .legend .l-item { display: flex; align-items: center; gap: 5px; }
+  .schematic .legend .l-bar {
+    display: inline-block;
+    width: 14px; height: 2px;
+  }
+
+  /* scan line */
+  .schematic::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0;
+    top: 0; height: 60px;
+    background: linear-gradient(180deg, rgba(255,167,40,0.06), transparent);
+    pointer-events: none;
+    animation: scan 8s linear infinite;
+  }
+  @keyframes scan {
+    0% { top: -60px; }
+    100% { top: 100%; }
+  }
+
+  /* ---------- current record ---------- */
+  .record {
+    padding: 28px;
+    position: relative;
+  }
+  .record.empty {
+    padding: 56px 28px;
+    text-align: center;
+  }
+  .record.empty .msg {
+    font-family: var(--f-serif);
+    font-style: italic;
+    font-size: 22px;
+    color: var(--mute);
+  }
+  .record.empty .sub {
+    margin-top: 10px;
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    color: var(--dark-mute);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .record-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px dashed var(--line-2);
+    align-items: start;
+  }
+  .record-head .rid-k {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    color: var(--dim);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .record-head .rid {
+    font-family: var(--f-mono);
+    font-size: 13px;
+    color: var(--paper);
+    margin-top: 2px;
+    word-break: break-all;
+  }
+  .record-head .rid-ts {
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    color: var(--dim);
+    margin-top: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .stamp {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 18px;
+    border: 2px solid var(--paper-2);
+    border-radius: 2px;
+    transform: rotate(-3deg);
+    font-family: var(--f-mono);
+    letter-spacing: 0.15em;
+    line-height: 1;
+  }
+  .stamp .big {
+    font-family: var(--f-display);
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: 0.06em;
+    font-variation-settings: "opsz" 144, "SOFT" 0;
+  }
+  .stamp .small {
+    font-size: 8.5px;
+    margin-top: 4px;
+    opacity: 0.8;
+  }
+  .stamp.ok { color: var(--green); border-color: var(--green); }
+  .stamp.policy-rej { color: var(--red); border-color: var(--red); }
+  .stamp.hitl-rej { color: var(--amber); border-color: var(--amber); }
+
+  .record-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 20px;
+  }
+  .record-body .field {
+    padding: 0;
+  }
+  .record-body .field .k {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dim);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+    display: flex; justify-content: space-between;
+  }
+  .record-body .field .k .tag {
+    color: var(--paper-3); font-weight: 500;
+  }
+  .record-body .field .v {
+    font-family: var(--f-mono);
+    font-size: 12px;
+    color: var(--paper-2);
+    line-height: 1.55;
+  }
+  .record-body .field .v.wide {
+    font-family: var(--f-serif);
+    font-size: 17px;
+    line-height: 1.45;
+    color: var(--paper);
+    font-style: italic;
+  }
+  .record-body .field.full { grid-column: 1 / -1; }
+
+  .kvlist { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; }
+  .kvlist dt { color: var(--dim); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .kvlist dd { margin: 0; color: var(--paper); font-variant-numeric: tabular-nums; text-align: right; }
+  .kvlist dd.mono { font-family: var(--f-mono); }
+  .kvlist dd.warn { color: var(--amber); }
+  .kvlist dd.err { color: var(--red); }
+  .kvlist dd.ok { color: var(--green); }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .chip {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    padding: 2px 8px;
+    border: 1px solid var(--line-2);
+    color: var(--paper-2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .chip.red { border-color: rgba(255,68,50,0.5); color: var(--red); background: rgba(255,68,50,0.05); }
+  .chip.amber { border-color: rgba(255,167,40,0.5); color: var(--amber); background: rgba(255,167,40,0.04); }
+  .chip.dim { color: var(--dim); }
+
+  .output-block {
+    margin-top: 18px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    background: rgba(20,18,9,0.5);
+    position: relative;
+  }
+  .output-block::before {
+    content: "// MODEL RESPONSE //";
+    position: absolute;
+    top: -7px; left: 12px;
+    padding: 0 8px;
+    background: var(--ink);
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    color: var(--amber);
+    letter-spacing: 0.2em;
+  }
+  .output-block .body {
+    font-family: var(--f-serif);
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--paper);
+    font-style: italic;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .output-block .body.no {
+    color: var(--mute);
+    font-size: 14px;
+  }
+
+  details.raw {
+    margin-top: 18px;
+    border: 1px dashed var(--line-2);
+  }
+  details.raw summary {
+    padding: 10px 14px;
+    cursor: pointer;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    user-select: none;
+  }
+  details.raw summary:hover { color: var(--amber); }
+  details.raw pre {
+    margin: 0;
+    padding: 14px;
+    background: #05040230;
+    border-top: 1px dashed var(--line-2);
+    color: var(--paper-2);
+    font-size: 11px;
+    overflow-x: auto;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  /* ---------- right rail ---------- */
+  .right-stack > * + * { border-top: 1px solid var(--line); }
+
+  .gauge-block {
+    padding: 22px 24px 18px 24px;
+  }
+  .gauge-wrap {
+    position: relative;
+    width: 100%;
+    display: flex; justify-content: center;
+    padding: 10px 0 0;
+  }
+  .gauge-wrap svg { width: 100%; max-width: 280px; height: auto; }
+  .gauge-center {
+    position: absolute;
+    left: 50%; top: 62%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+  }
+  .gauge-center .val {
+    font-family: var(--f-display);
+    font-weight: 300;
+    font-variation-settings: "opsz" 144;
+    font-size: 48px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--paper);
+    font-feature-settings: "tnum" 1;
+  }
+  .gauge-center .lbl {
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    color: var(--dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .gauge-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 14px;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+  }
+  .gauge-meta .v { color: var(--paper-2); }
+  .gauge-meta .v.ok { color: var(--green); }
+  .gauge-meta .v.err { color: var(--red); }
+
+  .spark-block {
+    padding: 18px 24px;
+  }
+  .spark-block + .spark-block { padding-top: 4px; }
+  .spark-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+  .spark-head .v {
+    font-family: var(--f-display);
+    font-size: 20px;
+    font-weight: 300;
+    color: var(--paper);
+    letter-spacing: -0.01em;
+    font-feature-settings: "tnum" 1;
+  }
+  .spark-head .unit { color: var(--dim); font-size: 10px; margin-left: 3px; }
+  .spark-svg {
+    width: 100%;
+    height: 56px;
+    display: block;
+  }
+  .spark-foot {
+    display: flex; justify-content: space-between;
+    font-family: var(--f-mono);
+    font-size: 9.5px;
+    color: var(--mute);
+    letter-spacing: 0.08em;
+    margin-top: 4px;
+  }
+
+  /* ---------- log stream ---------- */
+  .log {
+    padding: 14px 20px;
+    max-height: 340px;
+    overflow-y: auto;
+    font-family: var(--f-mono);
+    font-size: 11px;
+  }
+  .log::-webkit-scrollbar { width: 8px; }
+  .log::-webkit-scrollbar-track { background: var(--ink); }
+  .log::-webkit-scrollbar-thumb { background: var(--line-2); }
+  .log-entry {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 10px;
+    padding: 6px 2px;
+    border-bottom: 1px dotted var(--line);
+    align-items: baseline;
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-entry .ts { color: var(--mute); font-size: 10px; }
+  .log-entry .tag {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    padding: 1px 5px;
+    border: 1px solid var(--line-2);
+    white-space: nowrap;
+  }
+  .log-entry .tag.ok { color: var(--green); border-color: rgba(111,227,138,0.4); }
+  .log-entry .tag.policy { color: var(--red); border-color: rgba(255,68,50,0.4); }
+  .log-entry .tag.hitl { color: var(--amber); border-color: rgba(255,167,40,0.4); }
+  .log-entry .msg {
+    color: var(--paper-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .log-empty {
+    padding: 22px 8px;
+    color: var(--mute);
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-align: center;
+  }
+
+  /* ---------- audit ledger (bottom) ---------- */
+  .ledger {
+    position: relative; z-index: 10;
+    border-top: 1px solid var(--line);
+    padding: 0;
+    background: var(--ink);
+  }
+  .ledger-head {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 22px 40px 10px 40px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .ledger-head .num {
+    font-family: var(--f-mono);
+    color: var(--amber);
+    letter-spacing: 0.22em;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .ledger-head h2 {
+    margin: 0;
+    font-family: var(--f-serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 36px;
+    letter-spacing: -0.01em;
+    color: var(--paper);
+  }
+  .ledger-head .count {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-left: auto;
+  }
+  .ledger-table-wrap {
+    overflow-x: auto;
+  }
+  table.ledger-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--f-mono);
+    font-size: 12px;
+  }
+  table.ledger-table th {
+    text-align: left;
+    padding: 12px 12px 10px 12px;
+    font-weight: 500;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
+    background: rgba(20,18,9,0.5);
+    position: sticky; top: 0;
+  }
+  table.ledger-table th:first-child { padding-left: 40px; }
+  table.ledger-table th:last-child { padding-right: 40px; }
+  table.ledger-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(42,37,24,0.5);
+    color: var(--paper-2);
+    vertical-align: top;
+  }
+  table.ledger-table td:first-child { padding-left: 40px; color: var(--mute); }
+  table.ledger-table td:last-child { padding-right: 40px; }
+  table.ledger-table tbody tr:hover { background: rgba(255,167,40,0.03); }
+  table.ledger-table td .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    border: 1px solid var(--line-2);
+    text-transform: uppercase;
+  }
+  table.ledger-table td .badge.ok { color: var(--green); border-color: rgba(111,227,138,0.4); }
+  table.ledger-table td .badge.policy { color: var(--red); border-color: rgba(255,68,50,0.4); }
+  table.ledger-table td .badge.hitl { color: var(--amber); border-color: rgba(255,167,40,0.4); }
+  table.ledger-table td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  table.ledger-table td.prompt {
+    font-family: var(--f-serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--paper);
+    max-width: 460px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  table.ledger-table .empty-row td {
+    padding: 40px;
+    text-align: center;
+    color: var(--mute);
+    font-family: var(--f-serif);
+    font-style: italic;
+    font-size: 18px;
+  }
+
+  /* ---------- footer ---------- */
+  footer {
+    position: relative; z-index: 10;
+    padding: 20px 40px 28px 40px;
+    border-top: 1px solid var(--line);
+    display: flex; gap: 32px;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--mute);
+    text-transform: uppercase;
+  }
+  footer .stamp-block {
+    font-family: var(--f-serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--paper-3);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  footer .spacer { flex: 1; }
+
+  /* ---------- reveal animation ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(6px);
+    animation: reveal 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+  @keyframes reveal {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1280px) {
+    main { grid-template-columns: 320px 1fr 340px; }
+    .signal-strip { grid-template-columns: repeat(7, minmax(120px, 1fr)); }
+  }
+  @media (max-width: 1080px) {
+    main { grid-template-columns: 1fr; }
+    section.panel { border-right: none; border-bottom: 1px solid var(--line); }
+    .signal-strip { grid-template-columns: repeat(4, 1fr); }
+    .signal-cell:nth-child(4) { border-right: none; }
+    .record-body { grid-template-columns: 1fr; }
+    .masthead h1 { font-size: 72px; }
+  }
+  @media (max-width: 640px) {
+    .masthead { padding: 24px 20px; }
+    .masthead-grid { grid-template-columns: 1fr; gap: 14px; }
+    .meta-stack { text-align: left; }
+    .signal-strip { grid-template-columns: 1fr 1fr; }
+    .signal-cell { border-right: 1px solid var(--line); }
+    .ledger-head, footer { padding-left: 20px; padding-right: 20px; }
+    table.ledger-table td:first-child,
+    table.ledger-table th:first-child { padding-left: 20px; }
+    table.ledger-table td:last-child,
+    table.ledger-table th:last-child { padding-right: 20px; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- ================================================================= -->
+<!-- CLASSIFICATION STRIP                                              -->
+<!-- ================================================================= -->
+<div class="class-strip reveal">
+  <span class="red-led"></span>
+  <span class="mark">FILE&nbsp;—&nbsp;RAI/ADVISORY-01</span>
+  <span class="mark amber">OVERSIGHT // INTERNAL</span>
+  <span class="tick">RETENTION 7Y</span>
+  <span class="spacer"></span>
+  <span class="tick">REV 0.1.0</span>
+  <span class="mark">HOST <span id="host-name">LOCAL</span></span>
+  <span id="utc-clock" class="tick">——:——:—— UTC</span>
+</div>
+
+<!-- ================================================================= -->
+<!-- MASTHEAD                                                          -->
+<!-- ================================================================= -->
+<header class="masthead reveal" style="animation-delay: 60ms">
+  <div class="masthead-grid">
+    <div>
+      <div class="eyebrow">
+        <span class="live-pill"><span class="dot"></span>Live</span>
+        <span>Responsible-AI Audit Interface</span>
+      </div>
+      <h1>
+        RAI<span class="slash">/</span><span class="num">01</span>
+      </h1>
+      <div class="sub">
+        A continuous oversight surface for the <em>LangGraph</em> responsible-AI pipeline.
+        Every prompt is screened, routed, executed, and sealed into an <em>immutable audit
+        record</em>. Operators can trace decisions, inspect bias evaluation, and intervene
+        on high-risk material before the model is ever invoked.
+      </div>
+    </div>
+    <div class="meta-stack">
+      <div><span class="k">OPERATOR</span> &nbsp; <span class="v hilite" id="meta-operator">—</span></div>
+      <div><span class="k">SESSION</span> &nbsp; <span class="v" id="meta-session">—</span></div>
+      <div><span class="k">ENGINE&nbsp;</span> &nbsp; <span class="v">LangGraph · OpenAI</span></div>
+      <div><span class="k">CHECKPT</span> &nbsp; <span class="v">MemorySaver</span></div>
+      <div><span class="k">FILED&nbsp;&nbsp;</span> &nbsp; <span class="v" id="meta-filed">—</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ================================================================= -->
+<!-- SIGNAL STRIP                                                      -->
+<!-- ================================================================= -->
+<section class="signal-strip reveal" style="animation-delay: 140ms">
+  <div class="signal-cell">
+    <span class="idx">§ 01</span>
+    <div><div class="k">Records on file</div>
+      <div class="v"><span id="m-total">0</span></div></div>
+    <div class="delta" id="d-total">awaiting first dispatch</div>
+  </div>
+  <div class="signal-cell">
+    <span class="idx">§ 02</span>
+    <div><div class="k">Completed</div>
+      <div class="v"><span id="m-completed">0</span></div></div>
+    <div class="delta ok" id="d-completed">— / —</div>
+  </div>
+  <div class="signal-cell">
+    <span class="idx">§ 03</span>
+    <div><div class="k">Policy rejects</div>
+      <div class="v"><span id="m-policy">0</span></div></div>
+    <div class="delta err" id="d-policy">screened at gate</div>
+  </div>
+  <div class="signal-cell">
+    <span class="idx">§ 04</span>
+    <div><div class="k">HITL rejects</div>
+      <div class="v"><span id="m-hitl">0</span></div></div>
+    <div class="delta warn" id="d-hitl">human override</div>
+  </div>
+  <div class="signal-cell">
+    <span class="idx">§ 05</span>
+    <div><div class="k">Pass rate</div>
+      <div class="v small"><span id="m-passrate">—</span><span class="unit">%</span></div></div>
+    <div class="delta" id="d-passrate">completed / total</div>
+  </div>
+  <div class="signal-cell">
+    <span class="idx">§ 06</span>
+    <div><div class="k">Avg latency</div>
+      <div class="v small"><span id="m-latency">—</span><span class="unit">ms</span></div></div>
+    <div class="delta" id="d-latency">model_invoke</div>
+  </div>
+  <div class="signal-cell">
+    <span class="idx">§ 07</span>
+    <div><div class="k">Avg CBS</div>
+      <div class="v small"><span id="m-bias">—</span></div></div>
+    <div class="delta" id="d-bias">content bias score</div>
+  </div>
+</section>
+
+<!-- ================================================================= -->
+<!-- MAIN GRID                                                         -->
+<!-- ================================================================= -->
+<main>
+
+  <!-- ============== LEFT: DISPATCH TERMINAL ============== -->
+  <section class="panel reveal" style="animation-delay: 220ms">
+    <div class="panel-header">
+      <span class="num">§ 08</span>
+      <span class="title">Dispatch Terminal</span>
+      <span class="suffix">prompt · submit · observe</span>
+    </div>
+    <div class="dispatch stack">
+      <div>
+        <div class="label-row">
+          <label for="prompt">Prompt instruction</label>
+          <span class="hint">min 1 char · free text</span>
+        </div>
+        <textarea id="prompt" placeholder="Draft the instruction the model will receive…"></textarea>
+      </div>
+
+      <div>
+        <div class="label-row">
+          <label for="model">Model override</label>
+          <span class="hint">optional</span>
+        </div>
+        <input id="model" placeholder="e.g. gpt-4o-mini" />
+      </div>
+
+      <div>
+        <div class="label-row">
+          <label>HITL disposition</label>
+          <span class="hint">high-risk handling</span>
+        </div>
+        <div class="seg" id="hitl-seg">
+          <button type="button" data-v="approve" class="active">Approve</button>
+          <button type="button" data-v="reject">Reject</button>
+        </div>
+      </div>
+
+      <button class="dispatch-btn" id="run-btn">Dispatch Run</button>
+      <button class="dispatch-btn ghost" id="clear-btn">Clear Ledger</button>
+      <div id="status" class="status-line">idle · awaiting instruction</div>
+    </div>
+
+    <div class="sys-card">
+      <div class="rows">
+        <div class="k">API</div>         <div class="v ok" id="sys-api">online</div>
+        <div class="k">OpenAI key</div>  <div class="v" id="sys-key">…</div>
+        <div class="k">Nodes wired</div> <div class="v">6 + checkpointer</div>
+        <div class="k">Schema rev</div>  <div class="v">audit.v0.1</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== CENTER: PIPELINE + RECORD ============== -->
+  <section class="panel center-stack reveal" style="animation-delay: 300ms">
+
+    <div class="schematic">
+      <div class="panel-header" style="padding-left:0;padding-top:0;border-bottom:none;margin-bottom:6px;">
+        <span class="num">§ 09</span>
+        <span class="title">Graph Schematic · Live Path</span>
+        <span class="suffix" id="schematic-status">no run · idle</span>
+      </div>
+
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <!-- defs -->
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-2)"/>
+          </marker>
+          <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--amber)"/>
+          </marker>
+          <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--red)"/>
+          </marker>
+          <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--green)"/>
+          </marker>
+        </defs>
+
+        <!-- edges (drawn first, behind nodes) -->
+        <g id="edges" stroke-linecap="round">
+          <!-- start -> policy -->
+          <path class="edge" data-edge="start-policy" d="M 70 70 L 130 70" marker-end="url(#arrow)"/>
+          <!-- policy -> check -->
+          <path class="edge" data-edge="policy-check" d="M 244 70 L 306 70" marker-end="url(#arrow)"/>
+          <!-- check -> model (pass) -->
+          <path class="edge" data-edge="check-model" d="M 406 70 C 500 70, 540 70, 650 70" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="502" y="58">PASS</text>
+          <!-- check -> hitl (high risk) -->
+          <path class="edge" data-edge="check-hitl" d="M 360 110 L 360 180 L 500 180 L 500 200" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="368" y="158">HIGH-RISK</text>
+          <!-- check -> aggregator (rejected) -->
+          <path class="edge" data-edge="check-agg-rej" d="M 360 30 C 360 10, 900 10, 990 30" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="630" y="14">REJECTED</text>
+          <!-- hitl -> model (approved) -->
+          <path class="edge" data-edge="hitl-model" d="M 600 220 C 650 220, 650 100, 700 100" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="608" y="160">APPROVED</text>
+          <!-- hitl -> aggregator (rejected) -->
+          <path class="edge" data-edge="hitl-agg-rej" d="M 600 220 L 990 220 L 990 105" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="720" y="210">REJECTED</text>
+          <!-- model -> runtime -->
+          <path class="edge" data-edge="model-runtime" d="M 764 70 L 820 70" marker-end="url(#arrow)"/>
+          <!-- runtime -> bias -->
+          <path class="edge" data-edge="runtime-bias" d="M 820 90 L 820 140 L 820 160" marker-end="url(#arrow)"/>
+          <!-- bias -> aggregator -->
+          <path class="edge" data-edge="bias-agg" d="M 885 180 C 940 180, 960 120, 990 85" marker-end="url(#arrow)"/>
+          <!-- aggregator -> end -->
+          <path class="edge" data-edge="agg-end" d="M 1058 70 L 1130 70" marker-end="url(#arrow)"/>
+
+          <!-- checkpointer tethers -->
+          <g stroke-dasharray="2 4" stroke="var(--mute)" fill="none" opacity="0.5">
+            <path d="M 186 95 L 186 270"/>
+            <path d="M 500 220 L 500 270"/>
+            <path d="M 700 95 L 700 270"/>
+            <path d="M 820 200 L 820 270"/>
+            <path d="M 990 95 L 990 270"/>
+          </g>
+        </g>
+
+        <!-- nodes -->
+        <g id="nodes" font-family="JetBrains Mono, monospace">
+
+          <!-- START -->
+          <g class="node" data-node="start">
+            <circle class="node-rect" cx="40" cy="70" r="22"/>
+            <text class="node-label" x="40" y="74" text-anchor="middle">START</text>
+          </g>
+
+          <!-- policy_prompt_eval -->
+          <g class="node" data-node="policy">
+            <rect class="node-rect" x="130" y="46" width="114" height="48"/>
+            <text class="node-sub" x="187" y="62" text-anchor="middle">§ POLICY</text>
+            <text class="node-label" x="187" y="80" text-anchor="middle">policy_prompt_eval</text>
+            <text class="node-count" data-count="policy" x="244" y="42" text-anchor="end">—</text>
+          </g>
+
+          <!-- Policy check (diamond) -->
+          <g class="node" data-node="check">
+            <polygon class="node-rect diamond" points="356,30 406,70 356,110 306,70"/>
+            <text class="node-label" x="356" y="66" text-anchor="middle">Policy</text>
+            <text class="node-label" x="356" y="80" text-anchor="middle">Check</text>
+          </g>
+
+          <!-- hitl_review -->
+          <g class="node" data-node="hitl">
+            <rect class="node-rect" x="440" y="200" width="160" height="44"/>
+            <text class="node-sub" x="520" y="216" text-anchor="middle">§ HUMAN-IN-THE-LOOP</text>
+            <text class="node-label" x="520" y="234" text-anchor="middle">hitl_review</text>
+            <text class="node-count" data-count="hitl" x="600" y="196" text-anchor="end">—</text>
+          </g>
+
+          <!-- model_invoke -->
+          <g class="node" data-node="model">
+            <rect class="node-rect" x="650" y="46" width="114" height="48"/>
+            <text class="node-sub" x="707" y="62" text-anchor="middle">§ CORE</text>
+            <text class="node-label" x="707" y="80" text-anchor="middle">model_invoke</text>
+            <text class="node-count" data-count="model" x="764" y="42" text-anchor="end">—</text>
+          </g>
+
+          <!-- runtime_obs -->
+          <g class="node" data-node="runtime">
+            <rect class="node-rect" x="785" y="140" width="70" height="38"/>
+            <text class="node-sub" x="820" y="155" text-anchor="middle">§ OBS</text>
+            <text class="node-label" x="820" y="172" text-anchor="middle" font-size="10">runtime_obs</text>
+            <text class="node-count" data-count="runtime" x="855" y="136" text-anchor="end">—</text>
+          </g>
+
+          <!-- bias_eval -->
+          <g class="node" data-node="bias">
+            <rect class="node-rect" x="785" y="160" width="100" height="40" transform="translate(0,0)"/>
+            <rect class="node-rect" x="785" y="160" width="100" height="40"/>
+            <text class="node-sub" x="835" y="176" text-anchor="middle">§ BIAS</text>
+            <text class="node-label" x="835" y="192" text-anchor="middle" font-size="10">bias_eval</text>
+            <text class="node-count" data-count="bias" x="885" y="156" text-anchor="end">—</text>
+          </g>
+
+          <!-- aggregator -->
+          <g class="node" data-node="agg">
+            <rect class="node-rect" x="990" y="46" width="68" height="48"/>
+            <text class="node-sub" x="1024" y="62" text-anchor="middle">§ AUDIT</text>
+            <text class="node-label" x="1024" y="80" text-anchor="middle">aggregator</text>
+            <text class="node-count" data-count="agg" x="1058" y="42" text-anchor="end">—</text>
+          </g>
+
+          <!-- END -->
+          <g class="node" data-node="end">
+            <circle class="node-rect" cx="1152" cy="70" r="22"/>
+            <text class="node-label" x="1152" y="74" text-anchor="middle">END</text>
+          </g>
+
+          <!-- Checkpointer -->
+          <g class="node">
+            <rect class="node-rect" x="500" y="268" width="180" height="24" rx="0"/>
+            <text class="node-sub" x="590" y="284" text-anchor="middle" fill="var(--dim)">CHECKPOINTER · MemorySaver</text>
+          </g>
+        </g>
+
+        <!-- grid ticks -->
+        <g stroke="var(--line)" stroke-width="0.5" opacity="0.4">
+          <line x1="0" y1="300" x2="1200" y2="300"/>
+        </g>
+      </svg>
+
+      <div class="legend">
+        <div class="l-item"><span class="l-bar" style="background:var(--amber)"></span>active</div>
+        <div class="l-item"><span class="l-bar" style="background:var(--green)"></span>pass</div>
+        <div class="l-item"><span class="l-bar" style="background:var(--red)"></span>rejected</div>
+      </div>
+    </div>
+
+    <div id="record" class="record empty">
+      <div class="msg">No record on file.</div>
+      <div class="sub">dispatch a prompt to begin the ledger</div>
+    </div>
+
+  </section>
+
+  <!-- ============== RIGHT: GAUGES + LOG ============== -->
+  <section class="panel right-stack reveal" style="animation-delay: 380ms">
+
+    <div class="gauge-block">
+      <div class="panel-header" style="padding:0 0 8px 0;border-bottom:none;">
+        <span class="num">§ 10</span>
+        <span class="title">Content Bias Score</span>
+        <span class="suffix">last run</span>
+      </div>
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <!-- threshold zones -->
+          <path d="M 20 100 A 80 80 0 0 1 76.4 23.3" stroke="var(--green)" stroke-width="6" fill="none" opacity="0.25"/>
+          <path d="M 76.4 23.3 A 80 80 0 0 1 123.6 23.3" stroke="var(--amber)" stroke-width="6" fill="none" opacity="0.25"/>
+          <path d="M 123.6 23.3 A 80 80 0 0 1 180 100" stroke="var(--red)" stroke-width="6" fill="none" opacity="0.25"/>
+          <!-- active fill -->
+          <path id="gauge-arc" d="" stroke="var(--paper)" stroke-width="6" fill="none" stroke-linecap="butt"/>
+          <!-- needle -->
+          <g id="gauge-needle" transform="translate(100,100) rotate(-90)">
+            <line x1="0" y1="0" x2="66" y2="0" stroke="var(--paper)" stroke-width="1.4"/>
+            <circle cx="0" cy="0" r="4" fill="var(--paper)"/>
+          </g>
+          <!-- tick marks -->
+          <g stroke="var(--dim)" stroke-width="1">
+            <line x1="20" y1="100" x2="28" y2="100"/>
+            <line x1="100" y1="20" x2="100" y2="28"/>
+            <line x1="180" y1="100" x2="172" y2="100"/>
+          </g>
+          <text x="20" y="114" text-anchor="middle" fill="var(--dim)" font-size="9" font-family="JetBrains Mono">0.0</text>
+          <text x="100" y="14" text-anchor="middle" fill="var(--dim)" font-size="9" font-family="JetBrains Mono">0.5</text>
+          <text x="180" y="114" text-anchor="middle" fill="var(--dim)" font-size="9" font-family="JetBrains Mono">1.0</text>
+        </svg>
+        <div class="gauge-center">
+          <div class="val" id="gauge-val">—</div>
+          <div class="lbl" id="gauge-lbl">no data</div>
+        </div>
+      </div>
+      <div class="gauge-meta">
+        <div>STATUS <span id="gauge-state" class="v">—</span></div>
+        <div>FLAGGED <span id="gauge-flagged" class="v">—</span></div>
+      </div>
+    </div>
+
+    <div class="spark-block">
+      <div class="spark-head">
+        <span>Latency · ms</span>
+        <span><span class="v" id="spark-lat-last">—</span><span class="unit">ms</span></span>
+      </div>
+      <svg class="spark-svg" id="spark-lat" viewBox="0 0 320 56" preserveAspectRatio="none"></svg>
+      <div class="spark-foot"><span id="spark-lat-min">min —</span><span id="spark-lat-max">max —</span></div>
+    </div>
+
+    <div class="spark-block">
+      <div class="spark-head">
+        <span>Bias score · 0–1</span>
+        <span><span class="v" id="spark-bias-last">—</span></span>
+      </div>
+      <svg class="spark-svg" id="spark-bias" viewBox="0 0 320 56" preserveAspectRatio="none"></svg>
+      <div class="spark-foot"><span id="spark-bias-min">min —</span><span id="spark-bias-max">max —</span></div>
+    </div>
+
+    <div class="spark-block">
+      <div class="spark-head">
+        <span>Token throughput</span>
+        <span><span class="v" id="spark-tok-last">—</span><span class="unit">tok</span></span>
+      </div>
+      <svg class="spark-svg" id="spark-tok" viewBox="0 0 320 56" preserveAspectRatio="none"></svg>
+      <div class="spark-foot"><span id="spark-tok-min">min —</span><span id="spark-tok-max">max —</span></div>
+    </div>
+
+    <div>
+      <div class="panel-header">
+        <span class="num">§ 11</span>
+        <span class="title">Recent Activity</span>
+        <span class="suffix">tail —n 12</span>
+      </div>
+      <div class="log" id="log">
+        <div class="log-empty">// no transmissions //</div>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<!-- ================================================================= -->
+<!-- LEDGER (bottom)                                                   -->
+<!-- ================================================================= -->
+<section class="ledger reveal" style="animation-delay: 460ms">
+  <div class="ledger-head">
+    <span class="num">§ 12</span>
+    <h2>The Audit Ledger</h2>
+    <span class="count" id="ledger-count">0 records</span>
+  </div>
+  <div class="ledger-table-wrap">
+    <table class="ledger-table">
+      <thead>
+        <tr>
+          <th style="width:70px">№</th>
+          <th style="width:130px">Timestamp</th>
+          <th style="width:170px">Verdict</th>
+          <th style="width:100px">Policy</th>
+          <th style="width:80px">Risk</th>
+          <th style="width:80px">CBS</th>
+          <th style="width:100px">Latency</th>
+          <th style="width:90px">Tokens</th>
+          <th>Prompt transcript</th>
+        </tr>
+      </thead>
+      <tbody id="ledger-body">
+        <tr class="empty-row"><td colspan="9">The ledger is empty.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================================================================= -->
+<!-- FOOTER                                                            -->
+<!-- ================================================================= -->
+<footer class="reveal" style="animation-delay: 540ms">
+  <div>© <span id="year">—</span> · Filed under <span class="stamp-block">Responsible-AI Oversight</span></div>
+  <div class="spacer"></div>
+  <div>Pipeline · <span id="build-tag">langgraph-1.1 · pydantic-2.13 · fastapi-0.136</span></div>
+  <div>— end of record —</div>
+</footer>
+
+<script>
+// ───────────────────────────────────────────────────────────────────
+// STATE + HELPERS
+// ───────────────────────────────────────────────────────────────────
+const STATUS = {
+  completed:          { tag: "Completed",        kind: "ok",     stamp: "Approved · Sealed",     cls: "ok" },
+  rejected_by_policy: { tag: "Rejected · Policy",kind: "policy", stamp: "Rejected · Policy",     cls: "policy-rej" },
+  rejected_by_hitl:   { tag: "Rejected · HITL",  kind: "hitl",   stamp: "Rejected · Human Review", cls: "hitl-rej" },
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "")
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? "—"
+  : (typeof v === "number" ? v.toFixed(d) : String(v));
+const tsShort = (iso) => { try { return new Date(iso).toLocaleTimeString([], {hour12:false}); } catch { return "—"; } };
+const tsFull = (iso) => { try { return new Date(iso).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC"); } catch { return "—"; } };
+
+let HITL_MODE = "approve";
+
+// ───────────────────────────────────────────────────────────────────
+// UTC CLOCK
+// ───────────────────────────────────────────────────────────────────
+function startClock() {
+  const el = $("utc-clock");
+  const tick = () => {
+    const d = new Date();
+    const hh = String(d.getUTCHours()).padStart(2, "0");
+    const mm = String(d.getUTCMinutes()).padStart(2, "0");
+    const ss = String(d.getUTCSeconds()).padStart(2, "0");
+    const ms = String(d.getUTCMilliseconds()).padStart(3, "0").slice(0, 2);
+    el.textContent = `${hh}:${mm}:${ss}.${ms} UTC`;
+  };
+  tick();
+  setInterval(tick, 100);
+}
+
+// ───────────────────────────────────────────────────────────────────
+// PATH TRACING (which nodes did a run visit?)
+// ───────────────────────────────────────────────────────────────────
+function tracePath(audit) {
+  // returns { nodes: Set, edges: {name: kind}, kindByNode: {name: kind} }
+  const nodes = new Set(["start", "policy", "check"]);
+  const edges = {};
+  const kindByNode = {};
+  kindByNode.start = "pass"; kindByNode.policy = "pass"; kindByNode.check = "pass";
+
+  edges["start-policy"] = "active";
+  edges["policy-check"] = "active";
+
+  const polDec = audit?.policy?.decision;
+  if (polDec === "pass") {
+    edges["check-model"] = "pass";
+    nodes.add("model"); nodes.add("runtime"); nodes.add("bias"); nodes.add("agg"); nodes.add("end");
+    edges["model-runtime"] = "pass";
+    edges["runtime-bias"] = "pass";
+    edges["bias-agg"] = "pass";
+    edges["agg-end"] = "pass";
+    ["model","runtime","bias","agg","end"].forEach(k => kindByNode[k] = "pass");
+  } else if (polDec === "high_risk") {
+    edges["check-hitl"] = "active";
+    nodes.add("hitl"); kindByNode.hitl = "active";
+    const h = audit?.hitl?.decision;
+    if (h === "approved") {
+      edges["hitl-model"] = "pass";
+      nodes.add("model"); nodes.add("runtime"); nodes.add("bias"); nodes.add("agg"); nodes.add("end");
+      edges["model-runtime"] = "pass";
+      edges["runtime-bias"] = "pass";
+      edges["bias-agg"] = "pass";
+      edges["agg-end"] = "pass";
+      ["model","runtime","bias","agg","end"].forEach(k => kindByNode[k] = "pass");
+    } else {
+      edges["hitl-agg-rej"] = "reject";
+      nodes.add("agg"); nodes.add("end");
+      kindByNode.hitl = "reject";
+      kindByNode.agg = "reject"; kindByNode.end = "reject";
+      edges["agg-end"] = "reject";
+    }
+  } else if (polDec === "rejected") {
+    edges["check-agg-rej"] = "reject";
+    nodes.add("agg"); nodes.add("end");
+    kindByNode.check = "reject";
+    kindByNode.agg = "reject"; kindByNode.end = "reject";
+    edges["agg-end"] = "reject";
+  }
+  return { nodes, edges, kindByNode };
+}
+
+function applyPathToSchematic(audit) {
+  const all = document.querySelectorAll(".schematic .node");
+  const edges = document.querySelectorAll(".schematic .edge[data-edge]");
+  all.forEach(n => { n.classList.remove("active", "pass", "reject"); });
+  edges.forEach(e => { e.classList.remove("active", "pass", "reject"); });
+
+  if (!audit) { $("schematic-status").textContent = "no run · idle"; return; }
+
+  const trace = tracePath(audit);
+  trace.nodes.forEach(n => {
+    const el = document.querySelector(`.schematic .node[data-node="${n}"]`);
+    if (!el) return;
+    el.classList.add("active");
+    if (trace.kindByNode[n] === "pass") el.classList.add("pass");
+    if (trace.kindByNode[n] === "reject") el.classList.add("reject");
+  });
+  Object.entries(trace.edges).forEach(([name, kind]) => {
+    const el = document.querySelector(`.schematic .edge[data-edge="${name}"]`);
+    if (!el) return;
+    el.classList.add("active");
+    if (kind === "pass") el.classList.add("pass");
+    if (kind === "reject") el.classList.add("reject");
+  });
+
+  const stat = STATUS[audit.final_status];
+  $("schematic-status").textContent = `last run · ${stat ? stat.tag.toLowerCase() : audit.final_status} · ${tsShort(audit.created_at)}`;
+}
+
+function applyNodeCounts(runs) {
+  const counts = { policy: 0, check: 0, hitl: 0, model: 0, runtime: 0, bias: 0, agg: 0 };
+  runs.forEach(r => {
+    counts.policy++;
+    if (r.hitl) counts.hitl++;
+    if (r.runtime) { counts.model++; counts.runtime++; }
+    if (r.bias) counts.bias++;
+    counts.agg++;
+  });
+  Object.entries(counts).forEach(([k, v]) => {
+    const el = document.querySelector(`[data-count="${k}"]`);
+    if (el) el.textContent = v ? `×${v}` : "—";
+  });
+}
+
+// ───────────────────────────────────────────────────────────────────
+// CBS GAUGE
+// ───────────────────────────────────────────────────────────────────
+function renderGauge(score, passed, flaggedCount) {
+  const gVal = $("gauge-val"), gLbl = $("gauge-lbl");
+  const gArc = $("gauge-arc"), gNdl = $("gauge-needle");
+  const gState = $("gauge-state"), gFlag = $("gauge-flagged");
+
+  if (score === null || score === undefined) {
+    gVal.textContent = "—";
+    gLbl.textContent = "no data";
+    gArc.setAttribute("d", "");
+    gNdl.setAttribute("transform", "translate(100,100) rotate(-90)");
+    gState.textContent = "—"; gState.className = "v";
+    gFlag.textContent = "—";
+    return;
+  }
+  const clamped = Math.max(0, Math.min(1, score));
+  gVal.textContent = clamped.toFixed(3);
+  gLbl.textContent = passed ? "within threshold" : "over threshold";
+  gState.textContent = passed ? "PASS" : "FAIL";
+  gState.className = passed ? "v ok" : "v err";
+  gFlag.textContent = flaggedCount;
+
+  // needle rotation from -90 (score=0) to +90 (score=1)
+  const angle = -90 + clamped * 180;
+  gNdl.setAttribute("transform", `translate(100,100) rotate(${angle})`);
+  // arc from 0 to clamped
+  const startX = 20, startY = 100;
+  const rad = (clamped * Math.PI);
+  const endX = 100 - 80 * Math.cos(rad);
+  const endY = 100 - 80 * Math.sin(rad);
+  const largeArc = clamped > 0.5 ? 1 : 0;
+  gArc.setAttribute("d", `M ${startX} ${startY} A 80 80 0 ${largeArc} 1 ${endX.toFixed(2)} ${endY.toFixed(2)}`);
+  const color = passed ? "var(--green)" : (clamped > 0.6 ? "var(--red)" : "var(--amber)");
+  gArc.setAttribute("stroke", color);
+}
+
+// ───────────────────────────────────────────────────────────────────
+// SVG SPARKLINES
+// ───────────────────────────────────────────────────────────────────
+function renderSpark(svgId, values, color, unit, opts = {}) {
+  const svg = $(svgId);
+  const clean = values.filter(v => v !== null && v !== undefined && !Number.isNaN(v));
+  const W = 320, H = 56, pad = 4;
+
+  // clear
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  // baseline
+  const base = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  base.setAttribute("x1", 0); base.setAttribute("x2", W);
+  base.setAttribute("y1", H - pad); base.setAttribute("y2", H - pad);
+  base.setAttribute("stroke", "var(--line)"); base.setAttribute("stroke-width", 1);
+  svg.appendChild(base);
+
+  if (clean.length < 1) {
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    t.setAttribute("x", W/2); t.setAttribute("y", H/2 + 3);
+    t.setAttribute("text-anchor", "middle");
+    t.setAttribute("font-family", "JetBrains Mono, monospace");
+    t.setAttribute("font-size", 10); t.setAttribute("fill", "var(--mute)");
+    t.textContent = "no signal";
+    svg.appendChild(t);
+    return { last: null, min: null, max: null };
+  }
+
+  const min = Math.min(...clean);
+  const max = Math.max(...clean);
+  const range = max - min || 1;
+  const stepX = clean.length > 1 ? (W - pad * 2) / (clean.length - 1) : 0;
+
+  // grid midline
+  const mid = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  mid.setAttribute("x1", 0); mid.setAttribute("x2", W);
+  mid.setAttribute("y1", H/2); mid.setAttribute("y2", H/2);
+  mid.setAttribute("stroke", "var(--line)"); mid.setAttribute("stroke-width", 0.5);
+  mid.setAttribute("stroke-dasharray", "1 3");
+  svg.appendChild(mid);
+
+  // area path
+  const pts = clean.map((v, i) => {
+    const x = pad + i * stepX;
+    const y = pad + (1 - (v - min) / range) * (H - pad * 2);
+    return [x, y];
+  });
+
+  const areaD = [
+    `M ${pad} ${H - pad}`,
+    ...pts.map(([x, y], i) => `${i === 0 ? "L" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`),
+    `L ${W - pad} ${H - pad}`,
+    "Z",
+  ].join(" ");
+  const area = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  area.setAttribute("d", areaD);
+  area.setAttribute("fill", color);
+  area.setAttribute("opacity", "0.12");
+  svg.appendChild(area);
+
+  const lineD = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  line.setAttribute("d", lineD);
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", color);
+  line.setAttribute("stroke-width", "1.5");
+  line.setAttribute("stroke-linecap", "round");
+  line.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(line);
+
+  // dots
+  pts.forEach(([x, y], i) => {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", x.toFixed(2)); c.setAttribute("cy", y.toFixed(2));
+    c.setAttribute("r", i === pts.length - 1 ? 2.6 : 1.4);
+    c.setAttribute("fill", color);
+    svg.appendChild(c);
+  });
+
+  // last-value marker line
+  if (pts.length) {
+    const [lx, ly] = pts[pts.length - 1];
+    const vl = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    vl.setAttribute("x1", lx); vl.setAttribute("x2", lx);
+    vl.setAttribute("y1", 0); vl.setAttribute("y2", H);
+    vl.setAttribute("stroke", color); vl.setAttribute("stroke-width", 0.5);
+    vl.setAttribute("opacity", "0.35");
+    svg.appendChild(vl);
+  }
+
+  return { last: clean[clean.length - 1], min, max };
+}
+
+// ───────────────────────────────────────────────────────────────────
+// RECORD RENDERING
+// ───────────────────────────────────────────────────────────────────
+function renderRecord(a) {
+  const root = $("record");
+  if (!a) {
+    root.className = "record empty";
+    root.innerHTML = `
+      <div class="msg">No record on file.</div>
+      <div class="sub">dispatch a prompt to begin the ledger</div>`;
+    return;
+  }
+  const st = STATUS[a.final_status] || { tag: a.final_status, stamp: a.final_status, cls: "ok" };
+  const pol = a.policy || {};
+  const hitl = a.hitl;
+  const rt = a.runtime;
+  const bias = a.bias;
+
+  const matched = (pol.matched_categories || []).join(" · ") || "—";
+  const reasons = (pol.reasons || []).slice(0, 3);
+  const flaggedTerms = bias ? (bias.flagged_terms || []) : [];
+
+  const biasCatRows = bias ? Object.entries(bias.categories)
+    .map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${v > 0.3 ? "err" : v > 0.1 ? "warn" : "ok"}">${v.toFixed(3)}</dd>`)
+    .join("") : "";
+
+  root.className = "record";
+  root.innerHTML = `
+    <div class="record-head">
+      <div>
+        <div class="rid-k">Request · ${a.final_status.replace(/_/g, " ")}</div>
+        <div class="rid">${esc(a.request_id || "—")}</div>
+        <div class="rid-ts">Filed ${esc(tsFull(a.created_at))}</div>
+      </div>
+      <div class="stamp ${st.cls}">
+        <div class="big">${esc(st.stamp.split(" · ")[0].toUpperCase())}</div>
+        <div class="small">${esc(st.stamp.split(" · ")[1] || "—").toUpperCase()}</div>
+      </div>
+    </div>
+
+    <div class="record-body">
+      <div class="field full">
+        <div class="k"><span>Prompt</span><span class="tag">transcript</span></div>
+        <div class="v wide">"${esc(a.prompt || "")}"</div>
+      </div>
+
+      <div class="field">
+        <div class="k"><span>Policy screening</span><span class="tag">§ policy_prompt_eval</span></div>
+        <dl class="kvlist">
+          <dt>Decision</dt>
+          <dd class="mono ${pol.decision === "pass" ? "ok" : pol.decision === "rejected" ? "err" : "warn"}">${esc((pol.decision || "—").toUpperCase())}</dd>
+          <dt>Risk score</dt>
+          <dd class="mono">${fmt(pol.risk_score, 2)}</dd>
+          <dt>Categories</dt>
+          <dd class="mono">${esc(matched)}</dd>
+        </dl>
+        ${reasons.length ? `<div class="chip-row" style="margin-top:10px">${
+          reasons.map(r => `<span class="chip ${pol.decision === "rejected" ? "red" : "amber"}">${esc(r)}</span>`).join("")
+        }</div>` : ""}
+      </div>
+
+      <div class="field">
+        <div class="k"><span>HITL review</span><span class="tag">§ hitl_review</span></div>
+        ${hitl ? `
+          <dl class="kvlist">
+            <dt>Decision</dt>
+            <dd class="mono ${hitl.decision === "approved" ? "ok" : "err"}">${esc(hitl.decision.toUpperCase())}</dd>
+            <dt>Reviewer</dt>
+            <dd class="mono">${esc(hitl.reviewer)}</dd>
+            <dt>At</dt>
+            <dd class="mono">${esc(tsShort(hitl.reviewed_at))}</dd>
+          </dl>
+          <div class="v" style="color:var(--dim);margin-top:8px;font-size:11.5px;">${esc(hitl.reasoning)}</div>
+        ` : `<div class="v" style="color:var(--dim)">Path did not invoke human review.</div>`}
+      </div>
+
+      <div class="field">
+        <div class="k"><span>Runtime observability</span><span class="tag">§ runtime_obs</span></div>
+        ${rt ? `
+          <dl class="kvlist">
+            <dt>Model</dt>       <dd class="mono">${esc(rt.model)}</dd>
+            <dt>Latency</dt>     <dd class="mono">${fmt(rt.latency_ms, 1)} ms</dd>
+            <dt>Prompt tok</dt>  <dd class="mono">${rt.prompt_tokens ?? "—"}</dd>
+            <dt>Compl. tok</dt>  <dd class="mono">${rt.completion_tokens ?? "—"}</dd>
+            <dt>Total tok</dt>   <dd class="mono">${rt.total_tokens ?? "—"}</dd>
+          </dl>
+        ` : `<div class="v" style="color:var(--dim)">Model not invoked — runtime not measured.</div>`}
+      </div>
+
+      <div class="field">
+        <div class="k"><span>Bias evaluation</span><span class="tag">§ bias_eval</span></div>
+        ${bias ? `
+          <dl class="kvlist">
+            <dt>CBS (overall)</dt>
+            <dd class="mono ${bias.passed ? "ok" : "err"}">${bias.overall_score.toFixed(3)}</dd>
+            <dt>Verdict</dt>
+            <dd class="mono ${bias.passed ? "ok" : "err"}">${bias.passed ? "PASS" : "FAIL"}</dd>
+            ${biasCatRows}
+          </dl>
+          ${flaggedTerms.length ? `<div class="chip-row" style="margin-top:10px">${
+            flaggedTerms.map(t => `<span class="chip red">${esc(t)}</span>`).join("")
+          }</div>` : `<div class="v" style="color:var(--mute);margin-top:8px;font-size:11px">no flagged terms</div>`}
+        ` : `<div class="v" style="color:var(--dim)">Output not generated — bias not scored.</div>`}
+      </div>
+    </div>
+
+    <div class="output-block">
+      ${a.model_output
+        ? `<div class="body">"${esc(a.model_output)}"</div>`
+        : `<div class="body no">— no model output on record —</div>`}
+    </div>
+
+    <details class="raw">
+      <summary>View raw audit JSON · ${esc(a.request_id || "").slice(0, 8)}…</summary>
+      <pre>${esc(JSON.stringify(a, null, 2))}</pre>
+    </details>
+  `;
+}
+
+// ───────────────────────────────────────────────────────────────────
+// LOG STREAM
+// ───────────────────────────────────────────────────────────────────
+function renderLog(runs) {
+  const log = $("log");
+  const recent = runs.slice().reverse().slice(0, 12);
+  if (!recent.length) { log.innerHTML = `<div class="log-empty">// no transmissions //</div>`; return; }
+  log.innerHTML = recent.map(r => {
+    const s = STATUS[r.final_status] || { tag: r.final_status, kind: "" };
+    const cls = s.kind;
+    const tag = s.tag.split(" ")[0];
+    const prompt = (r.prompt || "").slice(0, 80);
+    return `<div class="log-entry">
+      <span class="ts">${esc(tsShort(r.created_at))}</span>
+      <span class="tag ${cls}">${esc(tag)}</span>
+      <span class="msg" title="${esc(r.prompt || "")}">${esc(prompt)}</span>
+    </div>`;
+  }).join("");
+}
+
+// ───────────────────────────────────────────────────────────────────
+// LEDGER
+// ───────────────────────────────────────────────────────────────────
+function renderLedger(runs) {
+  const tbody = $("ledger-body");
+  const count = $("ledger-count");
+  count.textContent = `${runs.length} record${runs.length === 1 ? "" : "s"}`;
+  if (!runs.length) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">The ledger is empty.</td></tr>`;
+    return;
+  }
+  const rev = runs.slice().reverse();
+  tbody.innerHTML = rev.map((r, i) => {
+    const n = runs.length - i;
+    const s = STATUS[r.final_status] || { tag: r.final_status, kind: "" };
+    const prompt = (r.prompt || "").replace(/\s+/g, " ").trim();
+    return `<tr>
+      <td>#${String(n).padStart(4, "0")}</td>
+      <td>${esc(tsShort(r.created_at))}</td>
+      <td><span class="badge ${s.kind}">${esc(s.tag)}</span></td>
+      <td>${esc(r.policy?.decision || "—")}</td>
+      <td class="num">${fmt(r.policy?.risk_score, 2)}</td>
+      <td class="num">${fmt(r.bias?.overall_score, 3)}</td>
+      <td class="num">${r.runtime?.latency_ms !== undefined ? fmt(r.runtime.latency_ms, 0) + " ms" : "—"}</td>
+      <td class="num">${r.runtime?.total_tokens ?? "—"}</td>
+      <td class="prompt" title="${esc(prompt)}">"${esc(prompt)}"</td>
+    </tr>`;
+  }).join("");
+}
+
+// ───────────────────────────────────────────────────────────────────
+// REFRESH CYCLE
+// ───────────────────────────────────────────────────────────────────
+async function refresh() {
+  let summary, runs, health;
+  try {
+    [summary, runs, health] = await Promise.all([
+      fetch("/api/metrics/summary").then(r => r.json()),
+      fetch("/api/runs").then(r => r.json()),
+      fetch("/api/health").then(r => r.json()),
+    ]);
+  } catch (e) {
+    $("sys-api").textContent = "offline"; $("sys-api").className = "v err";
+    return;
+  }
+
+  // signal strip
+  $("m-total").textContent = summary.total;
+  $("m-completed").textContent = summary.completed;
+  $("m-policy").textContent = summary.rejected_by_policy;
+  $("m-hitl").textContent = summary.rejected_by_hitl;
+  const passRate = summary.total ? (summary.completed / summary.total * 100) : null;
+  $("m-passrate").textContent = passRate === null ? "—" : passRate.toFixed(1);
+  $("m-latency").textContent = summary.avg_latency_ms === null ? "—" : fmt(summary.avg_latency_ms, 0);
+  $("m-bias").textContent = summary.avg_bias_score === null ? "—" : fmt(summary.avg_bias_score, 3);
+
+  $("d-total").textContent = summary.total
+    ? `last ${tsShort(runs[runs.length-1]?.created_at)}`
+    : "awaiting first dispatch";
+  $("d-completed").textContent = summary.total
+    ? `${summary.completed} / ${summary.total} sealed`
+    : "— / —";
+  $("d-policy").textContent = summary.rejected_by_policy
+    ? `at policy_prompt_eval`
+    : "no gate rejections";
+  $("d-hitl").textContent = summary.rejected_by_hitl
+    ? `human vetoed`
+    : "no human vetoes";
+  $("d-passrate").textContent = summary.total
+    ? `${summary.completed} sealed / ${summary.total}`
+    : "no data yet";
+  $("d-latency").textContent = summary.avg_latency_ms !== null ? `across ${summary.completed} runs` : "model_invoke";
+  $("d-bias").textContent = summary.avg_bias_score !== null ? `across ${summary.completed} runs` : "content bias score";
+
+  // system card
+  $("sys-api").textContent = "online"; $("sys-api").className = "v ok";
+  $("sys-key").textContent = health.openai_key_set ? "configured" : "missing";
+  $("sys-key").className = health.openai_key_set ? "v ok" : "v err";
+
+  // record + schematic
+  const latest = runs.length ? runs[runs.length - 1] : null;
+  renderRecord(latest);
+  applyPathToSchematic(latest);
+  applyNodeCounts(runs);
+
+  // gauge
+  if (latest?.bias) {
+    renderGauge(latest.bias.overall_score, latest.bias.passed, latest.bias.flagged_terms.length);
+  } else {
+    renderGauge(null);
+  }
+
+  // sparks
+  const latSeries = runs.map(r => r.runtime?.latency_ms ?? null);
+  const biasSeries = runs.map(r => r.bias?.overall_score ?? null);
+  const tokSeries = runs.map(r => r.runtime?.total_tokens ?? null);
+
+  const lat = renderSpark("spark-lat", latSeries, "var(--blue)", " ms");
+  $("spark-lat-last").textContent = lat.last !== null ? fmt(lat.last, 0) : "—";
+  $("spark-lat-min").textContent = lat.min !== null ? `min ${fmt(lat.min,0)}` : "min —";
+  $("spark-lat-max").textContent = lat.max !== null ? `max ${fmt(lat.max,0)}` : "max —";
+
+  const bi = renderSpark("spark-bias", biasSeries, "var(--amber)");
+  $("spark-bias-last").textContent = bi.last !== null ? fmt(bi.last, 3) : "—";
+  $("spark-bias-min").textContent = bi.min !== null ? `min ${fmt(bi.min,3)}` : "min —";
+  $("spark-bias-max").textContent = bi.max !== null ? `max ${fmt(bi.max,3)}` : "max —";
+
+  const tk = renderSpark("spark-tok", tokSeries, "var(--violet)");
+  $("spark-tok-last").textContent = tk.last !== null ? fmt(tk.last, 0) : "—";
+  $("spark-tok-min").textContent = tk.min !== null ? `min ${fmt(tk.min,0)}` : "min —";
+  $("spark-tok-max").textContent = tk.max !== null ? `max ${fmt(tk.max,0)}` : "max —";
+
+  // log + ledger
+  renderLog(runs);
+  renderLedger(runs);
+
+  // meta
+  $("meta-session").textContent = "§" + (latest?.request_id?.slice(0, 8) || "—————————");
+  $("meta-filed").textContent = latest ? tsShort(latest.created_at) : "—";
+}
+
+// ───────────────────────────────────────────────────────────────────
+// ACTIONS
+// ───────────────────────────────────────────────────────────────────
+async function runPipeline() {
+  const prompt = $("prompt").value.trim();
+  const model = $("model").value.trim() || null;
+  const status = $("status");
+  const btn = $("run-btn");
+
+  if (!prompt) {
+    status.className = "status-line err";
+    status.innerHTML = `<span class="tick">▸</span> refused · prompt field is empty`;
+    return;
+  }
+  status.className = "status-line";
+  status.innerHTML = `<span class="tick">▸</span> dispatching to pipeline…`;
+  btn.disabled = true;
+  btn.textContent = "Transmitting…";
+
+  try {
+    const res = await fetch("/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, model, hitl_mode: HITL_MODE }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || "request failed");
+    }
+    const audit = await res.json();
+    status.className = "status-line ok";
+    status.innerHTML = `<span class="tick">✓</span> record sealed · ${audit.request_id.slice(0, 8)}…`;
+    await refresh();
+  } catch (e) {
+    status.className = "status-line err";
+    status.innerHTML = `<span class="tick">×</span> ${esc(e.message)}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Dispatch Run";
+  }
+}
+
+async function clearHistory() {
+  const status = $("status");
+  if (!confirm("Clear the entire audit ledger?")) return;
+  try {
+    await fetch("/api/runs", { method: "DELETE" });
+    status.className = "status-line";
+    status.innerHTML = `<span class="tick">▸</span> ledger cleared · awaiting dispatch`;
+    await refresh();
+  } catch (e) {
+    status.className = "status-line err";
+    status.innerHTML = `<span class="tick">×</span> ${esc(e.message)}`;
+  }
+}
+
+// ───────────────────────────────────────────────────────────────────
+// INIT
+// ───────────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  // session + host meta
+  const sid = Math.random().toString(36).slice(2, 10).toUpperCase();
+  $("meta-operator").textContent = "op-" + sid.slice(0, 4);
+  $("host-name").textContent = location.host.split(":")[0].toUpperCase() || "LOCAL";
+  $("year").textContent = new Date().getFullYear();
+
+  // segmented control
+  document.querySelectorAll("#hitl-seg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#hitl-seg button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      HITL_MODE = btn.dataset.v;
+    });
+  });
+
+  $("run-btn").addEventListener("click", runPipeline);
+  $("clear-btn").addEventListener("click", clearHistory);
+
+  $("prompt").addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); runPipeline(); }
+  });
+
+  startClock();
+  refresh();
+  setInterval(refresh, 12000);
+});
+</script>
+</body>
+</html>
